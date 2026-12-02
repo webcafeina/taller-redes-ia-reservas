@@ -1,0 +1,837 @@
+<!doctype html>
+<!-- Presentación del taller «Redes, IA y reservas» (GPEX, Hornachos, 3-dic-2026). Funciona sin conexión.
+     Teclas: → / espacio / clic / mando = siguiente · ← = anterior · N = notas del ponente · F = pantalla completa.
+     PDF: imprimir desde Chrome (sale una página por diapositiva, con todo a la vista). -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redes, IA y reservas · Taller del Club Birding in Extremadura</title>
+<style>
+/* ============ Fuentes locales: Brockmann (marca) para títulos y cifras, Inter para el texto ============ */
+@font-face { font-family: "Brockmann"; src: url("fuentes/Brockmann-Bold.otf"); font-weight: 700; }
+@font-face { font-family: "Brockmann"; src: url("fuentes/Brockmann-SemiBold.otf"); font-weight: 600; }
+@font-face { font-family: "Brockmann"; src: url("fuentes/Brockmann-Medium.otf"); font-weight: 500; }
+@font-face { font-family: "Inter"; src: url("fuentes/Inter-Variable.ttf"); font-weight: 100 900; }
+
+/* ============ Tokens (los mismos que los informes y la guía) ============ */
+:root {
+  --papel: #FFFFFF;
+  --tinta: #111111;
+  --tinta-2: #4D4D4D;
+  --linea: #D4D4D4;
+  --suave: #F3F3F1;
+  --lima: #B1F100;
+  --titulo: "Brockmann", "Inter", system-ui, sans-serif;
+  --texto: "Inter", system-ui, sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ============ Escenario 1920×1080 escalado a la ventana ============ */
+html, body { height: 100%; margin: 0; background: var(--papel); overflow: hidden; }
+body { font-family: var(--texto); color: var(--tinta); -webkit-font-smoothing: antialiased; }
+.deck { position: fixed; inset: 0; }
+.slide {
+  position: absolute; top: 50%; left: 50%;
+  width: 1920px; height: 1080px; overflow: hidden;
+  background: var(--papel);
+  transform: translate(-50%, -50%) scale(var(--scale, 1));
+  visibility: hidden;
+}
+.slide.actual { visibility: visible; }
+.notes { display: none; }
+
+/* ============ Revelación por pasos ============ */
+[data-step] { opacity: 0; transition: opacity .7s var(--ease), transform .9s var(--ease), clip-path 1s var(--ease); }
+.sube[data-step] { transform: translateY(50px); }
+.crece[data-step] { transform: scale(.6); }
+.barre[data-step] { opacity: 1; clip-path: inset(0 100% 0 0); }
+[data-step].on, .sube[data-step].on, .crece[data-step].on { opacity: 1; transform: none; }
+.barre[data-step].on { clip-path: inset(0 0 0 0); }
+/* !important: el elemento se va aunque su paso de entrada siga activo */
+[data-out].fuera { opacity: 0 !important; transform: translateY(-30px) !important; }
+.estatico *, .estatico *::before { transition: none !important; animation: none !important; }
+
+/* Entrada al llegar a la diapositiva, sin clic */
+.slide.actual .entra { animation: entra 1.1s var(--ease) both; }
+.slide.actual .entra-disco { animation: disco 1.3s var(--ease) both; }
+@keyframes entra { from { opacity: 0; transform: translateY(40px); } }
+@keyframes disco { from { opacity: 0; transform: scale(.4); } }
+
+/* ============ Piezas comunes ============ */
+.pieza { position: absolute; margin: 0; }
+.eyebrow { font: 600 22px/1.3 var(--texto); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-2); }
+.titulo { font: 700 104px/1.02 var(--titulo); letter-spacing: -.03em; }
+.titulo.xl { font-size: 156px; line-height: .95; }
+.titulo.xxl { font-size: 220px; line-height: .9; letter-spacing: -.045em; }
+.titulo.m { font-size: 84px; }
+.frase { font: 500 46px/1.22 var(--texto); letter-spacing: -.01em; }
+.marca { background: var(--lima); padding: 0 .12em; border-radius: .12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.chip { display: inline-block; padding: 7px 14px; border: 2px solid var(--tinta); border-radius: 999px; font: 600 17px/1 var(--texto); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta); vertical-align: middle; }
+.numero { display: grid; place-items: center; flex: none; width: 64px; height: 64px; box-sizing: border-box; border-radius: 50%; border: 4px solid var(--tinta); background: var(--papel); font: 700 28px/1 var(--titulo); }
+.disco { border-radius: 50%; background: var(--lima); }
+
+/* Portada: foto en blanco y negro con el círculo lima fundido */
+.foto { overflow: hidden; isolation: isolate; border-radius: 24px; background: var(--img) center / cover; }
+.foto .circulo { position: absolute; border-radius: 50%; background: var(--lima); mix-blend-mode: multiply; }
+
+/* Collage: sujeto recortado en blanco y negro, con la forma lima siempre detrás */
+.collage .forma { position: absolute; background: var(--lima); }
+.collage .forma.circulo { border-radius: 50%; }
+.collage .forma.media { border-radius: 9999px 9999px 0 0; }
+.collage .sujeto { position: absolute; display: block; }
+
+/* Pie de cada diapositiva (lo pinta el script) */
+.pie { position: absolute; left: 120px; right: 120px; bottom: 44px; display: flex; justify-content: space-between; font: 600 17px/1 var(--texto); letter-spacing: .1em; text-transform: uppercase; color: var(--tinta-2); }
+
+/* ============ Cifra con su clave, contexto y tendencia ============ */
+.cifra { display: flex; align-items: center; gap: 44px; }
+.cifra-num { min-width: var(--ancho, 560px); font: 700 168px/.9 var(--titulo); letter-spacing: -.045em; text-align: right; font-variant-numeric: tabular-nums; }
+.cifra-num.izquierda { min-width: 0; text-align: left; }
+.cifra-num small { margin-left: 6px; font-size: .5em; letter-spacing: 0; }
+.contexto { max-width: 560px; font: 400 25px/1.35 var(--texto); color: var(--tinta-2); }
+.contexto b { font-weight: 600; color: var(--tinta); }
+.contexto cite { display: block; margin-top: 10px; font-size: 18px; font-style: normal; }
+.clave { display: block; margin-bottom: 12px; font: 600 32px/1.2 var(--texto); color: var(--tinta); }
+.tendencia { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font: 600 21px/1 var(--texto); letter-spacing: .06em; text-transform: uppercase; color: var(--tinta); }
+.tendencia svg { width: 24px; height: 24px; }
+
+/* ============ Barras ============ */
+.barras { display: grid; gap: 30px; width: 1680px; }
+.barra { display: grid; grid-template-columns: 520px 1fr 170px; align-items: center; gap: 32px; font: 500 36px/1.2 var(--texto); }
+.pista { height: 30px; overflow: hidden; border-radius: 15px; background: var(--suave); }
+.relleno { width: 0; height: 100%; border-radius: 15px; background: var(--tinta); transition: width 1.2s var(--ease) .2s; }
+.barra.on .relleno { width: var(--valor); }
+.barra .valor { font: 700 64px/1 var(--titulo); letter-spacing: -.03em; text-align: right; }
+
+/* ============ Tarjetas (como las mejoras de los informes) ============ */
+.tarjeta { box-sizing: border-box; padding: 36px 40px; border: 2px solid var(--linea); border-radius: 20px; font: 400 29px/1.35 var(--texto); color: var(--tinta-2); }
+.tarjeta b { display: block; margin-bottom: 14px; font: 700 50px/1.05 var(--titulo); letter-spacing: -.02em; color: var(--tinta); }
+.tarjeta.fuerte { border: 4px solid var(--tinta); }
+.tarjeta.lima { border-color: var(--lima); background: var(--lima); color: var(--tinta); }
+.tarjeta.compacta { padding: 30px 32px; }
+.tarjeta.compacta b { font-size: 38px; }
+
+/* ============ Opciones de votación ============ */
+.opcion { display: flex; align-items: center; gap: 36px; font: 500 52px/1.15 var(--texto); letter-spacing: -.01em; }
+.opcion .letra { display: grid; place-items: center; flex: none; width: 116px; height: 116px; border-radius: 50%; border: 5px solid var(--tinta); font: 700 60px/1 var(--titulo); }
+.opcion .letra.llena { border-color: var(--lima); background: var(--lima); }
+
+/* ============ Viaje del cliente ============ */
+.tramo { height: 4px; background: var(--tinta); }
+.nodo { width: 64px; height: 64px; }
+.fase { width: 170px; text-align: center; font: 400 20px/1.3 var(--texto); color: var(--tinta-2); }
+.fase b { display: block; margin-bottom: 6px; font: 700 27px/1.1 var(--titulo); color: var(--tinta); }
+.banda-redes { height: 290px; border-radius: 28px; background: var(--lima); }
+.llave { box-sizing: border-box; height: 18px; border: 4px solid var(--tinta); border-bottom: 0; }
+.rotulo { font: 600 24px/1 var(--texto); letter-spacing: .06em; text-transform: uppercase; }
+
+/* ============ Coste por venta ============ */
+.rejilla { width: 520px; height: 520px; }
+.rejilla i { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: var(--linea); }
+.punto-lima { width: 34px; height: 34px; border-radius: 50%; background: var(--lima); box-shadow: 0 0 0 4px var(--tinta); }
+
+/* ============ Puertas, mix y destino ============ */
+.puerta { width: 520px; padding-top: 28px; border-top: 6px solid var(--tinta); font: 400 30px/1.35 var(--texto); color: var(--tinta-2); }
+.puerta b { display: block; margin-bottom: 14px; font: 700 64px/1 var(--titulo); letter-spacing: -.02em; color: var(--tinta); }
+.destino { box-sizing: border-box; padding: 40px 48px; border-radius: 24px; background: var(--lima); font: 600 40px/1.25 var(--texto); }
+.grupo-mix { display: flex; gap: 18px; align-items: center; }
+
+/* ============ Fugas en la reserva ============ */
+.paso-fuga { display: grid; justify-items: center; gap: 18px; width: 260px; text-align: center; font: 500 30px/1.2 var(--texto); }
+.paso-fuga .caja { box-sizing: border-box; display: grid; place-items: center; width: 100%; min-height: 120px; padding: 22px 18px; border: 3px solid var(--tinta); border-radius: 18px; }
+.paso-fuga .gota { width: 26px; height: 26px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--lima); box-shadow: 0 0 0 3px var(--tinta); }
+.paso-fuga .se-va { font: 600 18px/1 var(--texto); letter-spacing: .08em; text-transform: uppercase; color: var(--tinta-2); }
+
+/* ============ Lista de diagnóstico ============ */
+.diagnostico { display: grid; gap: 22px; width: 1680px; }
+.pregunta-flojo { display: grid; grid-template-columns: 64px 520px 1fr; align-items: center; gap: 36px; font: 400 28px/1.3 var(--texto); color: var(--tinta-2); }
+.pregunta-flojo b { font: 700 42px/1.1 var(--titulo); color: var(--tinta); letter-spacing: -.01em; }
+
+/* ============ Relojes ============ */
+.reloj { width: 300px; height: 300px; border-radius: 50%; background: conic-gradient(var(--color) 0 var(--parte), var(--suave) 0); }
+.reloj-rotulo { width: 300px; text-align: center; font: 700 40px/1.1 var(--titulo); }
+
+/* ============ Datos de la casa tipo ============ */
+.datos { display: grid; gap: 34px; width: 1080px; }
+.dato { display: grid; grid-template-columns: 330px 1fr; align-items: center; gap: 32px; font: 400 30px/1.3 var(--texto); color: var(--tinta-2); }
+.dato strong { font: 700 88px/1 var(--titulo); letter-spacing: -.03em; color: var(--tinta); }
+.dato .chip { margin-top: 10px; }
+
+/* ============ Cadena del coste de no hacerlo ============ */
+.eslabon { box-sizing: border-box; width: 360px; padding: 28px 30px; border: 2px solid var(--linea); border-radius: 20px; font: 400 25px/1.3 var(--texto); color: var(--tinta-2); }
+.eslabon strong { display: block; margin-bottom: 10px; font: 700 84px/1 var(--titulo); letter-spacing: -.03em; color: var(--tinta); }
+.flecha { font: 400 64px/1 var(--texto); color: var(--tinta-2); }
+
+/* ============ Métricas ============ */
+.metricas { display: grid; gap: 30px; width: 1680px; }
+.metrica { display: grid; grid-template-columns: 64px 640px 1fr; align-items: center; gap: 36px; font: 400 28px/1.3 var(--texto); color: var(--tinta-2); }
+.metrica b { font: 700 44px/1.1 var(--titulo); color: var(--tinta); letter-spacing: -.01em; }
+
+/* ============ Canales ============ */
+.canal { display: inline-block; padding: 18px 34px; border: 3px solid var(--tinta); border-radius: 999px; font: 600 36px/1 var(--texto); }
+.calendario { box-sizing: border-box; padding: 34px 44px; border-radius: 20px; background: var(--tinta); color: var(--papel); font: 700 52px/1.1 var(--titulo); text-align: center; }
+
+/* ============ Cierre ============ */
+.linea-cierre { font: 500 52px/1.2 var(--texto); letter-spacing: -.01em; }
+.logos { display: flex; align-items: center; gap: 72px; }
+.logos img { display: block; }
+.firma-kreata { display: flex; align-items: center; gap: 14px; font: 500 24px/1.3 var(--texto); }
+.firma-kreata i { width: 20px; height: 20px; border-radius: 50%; background: var(--lima); }
+
+/* ============ PDF: una página por diapositiva, todo revelado ============ */
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { height: auto; overflow: visible; }
+  .deck { position: static; }
+  .slide { position: relative; top: 0; left: 0; transform: none; visibility: visible; break-after: page; }
+  [data-step] { opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; }
+  .barra .relleno { width: var(--valor); transition: none; }
+  [data-out] { display: none; }
+  .entra, .entra-disco { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<main class="deck">
+
+<!-- ======================= PORTADA ======================= -->
+<section class="slide sin-pie">
+  <div class="pieza foto entra" style="left:1080px;top:110px;width:720px;height:860px;--img:url('imagenes/grullas-gris.jpg')">
+    <i class="circulo entra-disco" style="width:560px;height:560px;left:220px;top:360px"></i>
+  </div>
+  <p class="pieza eyebrow entra" style="left:120px;top:120px">Club Birding in Extremadura · Hornachos · 3 de diciembre de 2026</p>
+  <h1 class="pieza titulo xl entra" style="left:120px;top:250px;animation-delay:.15s">Redes,<br>IA y<br>reservas</h1>
+  <p class="pieza frase entra" style="left:120px;top:730px;animation-delay:.35s">Qué funciona en el<br>turismo de naturaleza</p>
+  <p class="pieza firma-kreata sube" data-step="1" style="left:120px;top:890px"><i></i>Presentación creada íntegramente por Kreata by Webcafeína</p>
+  <div class="pieza logos" style="left:120px;top:945px;gap:56px"><img src="logos/logo-webcafeina-negro.svg" alt="Webcafeína" style="height:80px"><img src="logos/birding-in-extremadura-negro.svg" alt="Birding in Extremadura" style="height:80px"><img src="logos/logo-gpex.png" alt="GPEX" style="height:68px"></div>
+</section>
+
+<!-- ======================= QUIÉN OS HABLA ======================= -->
+<section class="slide">
+  <img class="pieza entra-disco" src="imagenes/nacho-serrano-lima.png" alt="Nacho Serrano" style="left:140px;top:150px;width:780px;height:780px">
+  <p class="pieza eyebrow entra" style="left:1040px;top:300px">Quién os habla</p>
+  <h2 class="pieza titulo entra" style="left:1040px;top:350px;animation-delay:.15s">Nacho Serrano</h2>
+  <p class="pieza frase entra" style="left:1040px;top:480px;animation-delay:.3s">CEO de <span class="marca">Webcafeína</span></p>
+  <p class="pieza frase entra" style="left:1040px;top:640px;font-size:38px;line-height:1.5;animation-delay:.45s">nacho@webcafeina.com<br>677 601 130</p>
+</section>
+
+<!-- ======================= PRIMERA VOTACIÓN ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:100px;top:110px;width:680px;height:900px">
+    <i class="forma circulo entra-disco" style="left:120px;top:150px;width:540px;height:540px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-movil-naturaleza.png" alt="" style="left:40px;top:40px;height:860px;animation-delay:.2s">
+  </div>
+  <h2 class="pieza titulo sube" data-step="1" style="left:860px;top:140px;width:940px">¿Y si mañana cerráis <span class="marca">todas</span> vuestras redes?</h2>
+  <div class="pieza opcion sube" data-step="2" style="left:860px;top:560px;width:940px"><span class="letra llena">A</span>Mis reservas se verían gravemente dañadas</div>
+  <div class="pieza opcion sube" data-step="3" style="left:860px;top:760px;width:940px"><span class="letra">B</span>Apenas lo notaría</div>
+</section>
+
+<!-- ======================= TENÉIS RAZÓN ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:1120px;top:300px;width:760px;height:700px">
+    <i class="forma circulo entra-disco" style="left:190px;top:0;width:460px;height:460px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-sofa-movil.png" alt="" style="left:40px;top:300px;width:700px;animation-delay:.2s">
+  </div>
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Tenéis razón</h2>
+  <div class="pieza cifra sube" data-step="1" style="left:0;top:320px">
+    <div class="cifra-num"><span data-count="43">43</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">tras ver un vídeo</span></span>ha reservado un viaje o una actividad después de ver un vídeo o una publicación viral<cite>España, Italia y Reino Unido · enero 2026 · TUI Musement, estudio de Appinio</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="2" style="left:0;top:620px">
+    <div class="cifra-num"><span data-count="52">52</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">entre los millennials</span></span>lo mismo, contando solo a los que hoy tienen entre 30 y 45 años<cite>Misma encuesta</cite></div>
+  </div>
+</section>
+
+<!-- ======================= OTRA REALIDAD ======================= -->
+<section class="slide">
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">¿Dónde se inspira el viajero de turismo rural?</p>
+  <h2 class="pieza titulo entra" style="left:120px;top:160px">Ahora, otra realidad</h2>
+  <div class="pieza barras" style="left:120px;top:380px">
+    <div class="barra sube" data-step="1" style="--valor:65%"><span>Webs especializadas</span><div class="pista"><div class="relleno"></div></div><span class="valor">65 %</span></div>
+    <div class="barra sube" data-step="2" style="--valor:45%"><span>El alojamiento, ya en destino</span><div class="pista"><div class="relleno"></div></div><span class="valor">45 %</span></div>
+    <div class="barra sube" data-step="3" style="--valor:39%"><span>Blogs de viajes</span><div class="pista"><div class="relleno"></div></div><span class="valor">39 %</span></div>
+    <div class="barra sube" data-step="4" style="--valor:36%"><span><span class="marca">Redes sociales</span> <span class="chip">4.º</span></span><div class="pista"><div class="relleno"></div></div><span class="valor">36 %</span></div>
+  </div>
+  <p class="pieza contexto sube" data-step="4" style="left:120px;top:880px;max-width:1400px">Dónde buscan ideas los viajeros de turismo rural en España · 2026 · 8.635 encuestas<cite>Observatorio de Turismo Rural 2026 (EscapadaRural, CETT-UB y Netquest)</cite></p>
+</section>
+
+<!-- ======================= MENOS GENTE QUE CONSUME MÁS ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:1240px;top:420px;width:620px;height:580px">
+    <i class="forma circulo entra-disco" style="left:150px;top:0;width:440px;height:440px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-grupo-atardecer.png" alt="" style="left:20px;top:300px;width:600px;animation-delay:.2s">
+  </div>
+  <h2 class="pieza titulo entra" data-out="4" style="left:120px;top:110px">¿Se acaba el turismo rural?</h2>
+  <h2 class="pieza titulo m sube" data-step="4" style="left:120px;top:120px">Más gente peleando <span class="marca">por menos clientes</span></h2>
+  <div class="pieza cifra sube" data-step="1" style="left:0;top:290px">
+    <div class="cifra-num"><span data-count="44.2" data-decimals="1">44,2</span><small>%</small></div>
+    <div class="contexto"><div class="tendencia"><svg viewBox="0 0 24 24"><path d="M12 21 3 9h6V3h6v6h6z" fill="currentColor"/></svg>Baja · era 45,6 %</div><span class="clave"><span class="marca">menos gente</span></span>españoles que hacen turismo rural, 2026 frente a 2025<cite>Observatorio de Turismo Rural 2026</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="2" style="left:0;top:520px">
+    <div class="cifra-num"><span data-count="96">96</span><small>€</small></div>
+    <div class="contexto"><div class="tendencia"><svg viewBox="0 0 24 24"><path d="M12 3l9 12h-6v6H9v-6H3z" fill="currentColor"/></svg>Sube un 5,5 %</div><span class="clave"><span class="marca">que gasta más</span></span>lo que gasta cada viajero rural por día<cite>Observatorio de Turismo Rural 2026</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="3" style="left:0;top:750px">
+    <div class="cifra-num"><span data-count="25.4" data-decimals="1" data-prefix="+">+25,4</span><small>%</small></div>
+    <div class="contexto"><div class="tendencia"><svg viewBox="0 0 24 24"><path d="M12 3l9 12h-6v6H9v-6H3z" fill="currentColor"/></svg>Sube mucho</div><span class="clave"><span class="marca">y más oferta</span></span>noches en apartamentos turísticos, Extremadura, julio 2026 frente a julio 2025<cite>IEEX, Junta de Extremadura · datos provisionales</cite></div>
+  </div>
+</section>
+
+<!-- ======================= EL VIAJE DEL CLIENTE ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Así compra tu cliente</h2>
+
+  <div class="pieza banda-redes crece" data-step="11" style="left:56px;top:496px;width:368px"></div>
+  <div class="pieza banda-redes crece" data-step="11" style="left:1676px;top:496px;width:188px"></div>
+  <p class="pieza rotulo sube" data-step="11" style="left:56px;top:446px">Aquí actúan las redes</p>
+  <p class="pieza rotulo sube" data-step="11" style="left:1584px;top:446px;width:280px;text-align:right">y aquí</p>
+  <div class="pieza llave barre" data-step="12" style="left:478px;top:452px;width:1144px"></div>
+  <p class="pieza rotulo sube" data-step="12" style="left:478px;top:392px;width:1144px;text-align:center">Aquí se gana o se pierde la venta</p>
+
+  <div class="pieza numero nodo crece" data-step="1" style="left:118px;top:528px">1</div>
+  <div class="pieza fase sube" data-step="1" style="left:65px;top:616px"><b>Ve un vídeo</b>en el móvil, enredando</div>
+  <div class="pieza tramo barre" data-step="2" style="left:184px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="2" style="left:298px;top:528px">2</div>
+  <div class="pieza fase sube" data-step="2" style="left:245px;top:616px"><b>Pincha el enlace</b>perfil, web, ficha</div>
+  <div class="pieza tramo barre" data-step="3" style="left:364px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="3" style="left:478px;top:528px">3</div>
+  <div class="pieza fase sube" data-step="3" style="left:425px;top:616px"><b>Se informa</b>qué hay, cuánto cuesta</div>
+  <div class="pieza tramo barre" data-step="4" style="left:544px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="4" style="left:658px;top:528px">4</div>
+  <div class="pieza fase sube" data-step="4" style="left:605px;top:616px"><b>Compara</b>fotos, precios, reseñas</div>
+  <div class="pieza tramo barre" data-step="5" style="left:724px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="5" style="left:838px;top:528px">5</div>
+  <div class="pieza fase sube" data-step="5" style="left:785px;top:616px"><b>Mira a otros</b>busca competidores</div>
+  <div class="pieza tramo barre" data-step="6" style="left:904px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="6" style="left:1018px;top:528px">6</div>
+  <div class="pieza fase sube" data-step="6" style="left:965px;top:616px"><b>Pregunta</b>llama o escribe para confirmar</div>
+  <div class="pieza tramo barre" data-step="7" style="left:1084px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="7" style="left:1198px;top:528px">7</div>
+  <div class="pieza fase sube" data-step="7" style="left:1145px;top:616px"><b>Reserva</b>tu sistema de reservas</div>
+  <div class="pieza tramo barre" data-step="8" style="left:1264px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="8" style="left:1378px;top:528px">8</div>
+  <div class="pieza fase sube" data-step="8" style="left:1325px;top:616px"><b>Paga</b>señal o total</div>
+  <div class="pieza tramo barre" data-step="9" style="left:1444px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="9" style="left:1558px;top:528px">9</div>
+  <div class="pieza fase sube" data-step="9" style="left:1505px;top:616px"><b>Lo vive</b>la experiencia</div>
+  <div class="pieza tramo barre" data-step="10" style="left:1624px;top:558px;width:112px"></div>
+  <div class="pieza numero nodo crece" data-step="10" style="left:1738px;top:528px">10</div>
+  <div class="pieza fase sube" data-step="10" style="left:1685px;top:616px"><b>Lo cuenta</b>reseña, fotos, vídeo</div>
+
+  <p class="pieza frase sube" data-step="13" style="left:120px;top:880px">Cuando decimos «las redes no venden», muchas veces el fallo <span class="marca">está en medio</span>.</p>
+</section>
+
+<!-- ======================= VENÍAIS A HABLAR DE REDES ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1480px;top:560px;width:640px;height:640px"></div>
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Veníais a hablar<br>de redes</h2>
+  <p class="pieza frase sube" data-step="1" style="left:120px;top:400px;width:1300px">Para sacarles rendimiento hay que mirar <span class="marca">todo lo demás</span>.</p>
+  <p class="pieza frase sube" data-step="2" style="left:120px;top:540px;width:1300px">Las redes actúan al principio y al final. No responden de lo que pasa en medio.</p>
+  <p class="pieza frase sube" data-step="3" style="left:120px;top:720px;width:1300px">Medirlas por sus «me gusta» no dice nada <span class="marca">si no traen reservas</span>.</p>
+</section>
+
+<!-- ======================= LO QUE TE CUESTA UN CLIENTE ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">¿Cuánto te cuesta cada cliente?</h2>
+  <div class="pieza entra" style="left:120px;top:290px">
+    <div class="cifra-num izquierda"><span>100</span><small>€</small></div>
+    <span class="eyebrow">en una campaña</span>
+  </div>
+  <p class="pieza contexto sube" data-step="1" style="left:120px;top:520px;max-width:900px"><span class="clave"><span class="marca">100 personas</span> ven tu vídeo</span>te cuesta 1 € cada una</p>
+  <div class="pieza rejilla sube" data-step="1" data-puntos="100" style="left:1240px;top:250px"></div>
+  <div class="pieza punto-lima crece" data-step="2" style="left:1240px;top:250px"></div>
+  <div class="pieza sube" data-step="2" style="left:120px;top:660px"><span class="eyebrow" style="display:block;margin-bottom:44px">1 reserva</span><div class="cifra-num izquierda"><span class="marca">100</span><small>€</small></div><span class="eyebrow" style="display:block;margin-top:22px">te ha costado ese cliente</span></div>
+</section>
+
+<!-- ======================= ¿Y SI HUBIERAN SIDO 4? ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo xl entra" style="left:120px;top:110px;width:1680px">¿Y si en vez de 1 reserva hubieran sido <span class="marca">4</span>?</h2>
+  <div class="pieza rejilla sube" data-step="1" data-puntos="100" style="left:1240px;top:480px"></div>
+  <div class="pieza punto-lima crece" data-step="1" style="left:1240px;top:480px"></div>
+  <div class="pieza punto-lima crece" data-step="1" style="left:1294px;top:480px"></div>
+  <div class="pieza punto-lima crece" data-step="1" style="left:1348px;top:480px"></div>
+  <div class="pieza punto-lima crece" data-step="1" style="left:1402px;top:480px"></div>
+  <div class="pieza sube" data-step="2" style="left:120px;top:520px"><span class="eyebrow">Mismo vídeo, mismos 100 €</span><div class="cifra-num izquierda" style="font-size:240px"><span>25</span><small>€</small></div><span class="eyebrow">te cuesta cada cliente</span></div>
+  <p class="pieza frase sube" data-step="3" style="left:120px;top:920px"><span class="marca">4 veces menos</span>, sin tocar la campaña.</p>
+</section>
+
+<!-- ======================= ¿BASTAN LAS REDES? ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1540px;top:-220px;width:600px;height:600px"></div>
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">¿Bastan las redes?</h2>
+  <p class="pieza titulo xl crece" data-step="1" style="left:120px;top:250px"><span class="marca">No.</span></p>
+  <p class="pieza eyebrow sube" data-step="2" style="left:120px;top:450px">Para atraer clientes</p>
+  <div class="pieza puerta sube" data-step="2" style="left:120px;top:500px"><b>Redes</b>La herramienta cómoda. Inspiran, pero no son la única puerta.</div>
+  <div class="pieza puerta sube" data-step="3" style="left:700px;top:500px"><b>Publicidad</b>Comprar tráfico para llegar a quien aún no te conoce.</div>
+  <div class="pieza puerta sube" data-step="4" style="left:1280px;top:500px"><b>Posicionamiento</b>Salir cuando buscan en tu zona: Google, Maps y la IA.</div>
+</section>
+
+<!-- ======================= ELABORA TU PROPIO MIX ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Elabora tu <span class="marca">propio mix</span></h2>
+  <div class="pieza grupo-mix sube" data-step="1" style="left:120px;top:300px">
+    <span class="eyebrow" style="margin-right:12px">Para atraer</span><span class="canal">Redes</span><span class="canal">Publicidad</span><span class="canal">Posicionamiento</span>
+  </div>
+  <p class="pieza eyebrow sube" data-step="2" style="left:120px;top:440px">Para que te compre y vuelva</p>
+  <div class="pieza tarjeta compacta sube" data-step="2" style="left:120px;top:490px;width:400px;height:300px"><b>Reservas</b>Un sistema para reservar y pagar sin llamadas.</div>
+  <div class="pieza tarjeta compacta sube" data-step="3" style="left:546px;top:490px;width:400px;height:300px"><b>Atención</b>Un sistema que atiende al cliente, también de noche.</div>
+  <div class="pieza tarjeta compacta sube" data-step="4" style="left:972px;top:490px;width:400px;height:300px"><b>Los de siempre</b>Un sistema para volver a ofrecer a tus clientes antiguos.</div>
+  <div class="pieza tarjeta compacta sube" data-step="5" style="left:1398px;top:490px;width:400px;height:300px"><b>Tu web</b>Que explique bien todo lo que haces y se actualice fácil.</div>
+  <p class="pieza frase sube" data-step="6" style="left:120px;top:850px;width:1680px">Mejora tus redes, sí. Pero dentro de una estrategia <span class="marca">con todo lo que hace falta para comprar</span>.</p>
+</section>
+
+<!-- ======================= DEPENDER DE LAS REDES ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:1220px;top:180px;width:660px;height:820px">
+    <i class="forma circulo entra-disco" style="left:120px;top:0;width:520px;height:520px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-llaves.png" alt="" style="left:0;top:230px;width:640px;animation-delay:.2s">
+  </div>
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Si dependes<br>de las redes…</h2>
+  <div class="pieza tarjeta compacta sube" data-step="1" style="left:120px;top:400px;width:340px;height:300px"><b>El algoritmo</b>decide si enseña tu contenido</div>
+  <div class="pieza tarjeta compacta sube" data-step="2" style="left:480px;top:400px;width:340px;height:300px"><b>La plataforma</b>decide si tu cuenta sigue abierta</div>
+  <div class="pieza tarjeta compacta fuerte sube" data-step="3" style="left:840px;top:400px;width:340px;height:300px"><b>El cliente</b>no tiene una forma clara de comprar</div>
+  <p class="pieza frase sube" data-step="4" style="left:120px;top:780px;width:1060px">Sin el resto del sistema, las redes <span class="marca">no bastan para vender</span>.</p>
+</section>
+
+<!-- ======================= AUDITORÍA: REDES ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1540px;top:-220px;width:600px;height:600px"></div>
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">Las empresas socias del Club Birding in Extremadura · leído el 1 y el 2 de diciembre</p>
+  <h2 class="pieza titulo entra" data-out="4" style="left:120px;top:160px">Lo que hemos visto en vuestros perfiles</h2>
+  <h2 class="pieza titulo m sube" data-step="4" style="left:120px;top:170px">Se repite en <span class="marca">la mayoría de los socios</span></h2>
+  <div class="pieza cifra sube" data-step="1" style="left:0;top:300px">
+    <div class="cifra-num"><span data-count="91">91</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">sin enlace para reservar</span></span>en Facebook ni en Instagram<cite>78 de 86 empresas socias con perfil propio</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="2" style="left:0;top:530px">
+    <div class="cifra-num"><span data-count="76">76</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">no dice cómo seguir</span></span>la bio no dice si reservar, escribir o llamar<cite>65 de 86 empresas socias con perfil propio</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="3" style="left:0;top:760px">
+    <div class="cifra-num"><span data-count="31">31</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">seis meses sin publicar</span></span>en ninguna de sus redes<cite>27 de 86 empresas socias con perfil propio</cite></div>
+  </div>
+</section>
+
+<!-- ======================= AUDITORÍA: GOOGLE ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1600px;top:760px;width:520px;height:520px"></div>
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">Las empresas socias del Club Birding in Extremadura</p>
+  <h2 class="pieza titulo entra" data-out="4" style="left:120px;top:160px">¿Y en Google?</h2>
+  <h2 class="pieza titulo m sube" data-step="4" style="left:120px;top:170px">Contestar reseñas <span class="marca">también es publicar</span></h2>
+  <div class="pieza cifra sube" data-step="1" style="left:0;top:300px">
+    <div class="cifra-num"><span data-count="94">94</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">no publica en su ficha</span></span>de Google, que admite publicaciones como Instagram<cite>82 de 87 empresas socias con ficha propia</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="2" style="left:0;top:530px">
+    <div class="cifra-num"><span data-count="54">54</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">reseñas sin contestar</span></span>no ha contestado ninguna de sus últimas reseñas<cite>43 de 79 empresas socias con reseñas recientes</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="3" style="left:0;top:760px">
+    <div class="cifra-num"><span data-count="69">69</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">la negativa, sin respuesta</span></span>deja sin contestar alguna reseña negativa<cite>18 de 26 empresas socias con alguna negativa reciente</cite></div>
+  </div>
+</section>
+
+<!-- ======================= BÚSQUEDAS EN GOOGLE ======================= -->
+<section class="slide">
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">En el buscador de Google · 1 y 2 de diciembre</p>
+  <p class="pieza contexto entra" style="left:120px;top:280px;max-width:1680px;font-size:28px">Buscamos en Google <b>273 veces</b> lo que buscaría un cliente, como «observación de aves en Extremadura» o «casa rural» y el pueblo, y miramos los 10 primeros resultados y el mapa.</p>
+  <h2 class="pieza titulo entra" data-out="4" style="left:120px;top:160px">¿Os encuentran?</h2>
+  <h2 class="pieza titulo m sube" data-step="4" style="left:120px;top:170px">¿En cuáles salís? <span class="marca">Está en tu informe</span></h2>
+  <div class="pieza cifra sube" data-step="1" style="left:0;top:395px">
+    <div class="cifra-num"><span data-count="89">89</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">resumen de IA arriba</span></span>Google enseñó primero su «Vista creada con IA», antes que los enlaces<cite>en 242 de las 273 búsquedas</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="2" style="left:0;top:600px">
+    <div class="cifra-num"><span data-count="55">55</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">ningún socio</span></span>no salía ningún socio, ni con su web ni en el mapa<cite>en 150 de las 273 búsquedas</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="3" style="left:0;top:805px">
+    <div class="cifra-num"><span data-count="31">31</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">la web del Club</span></span>birdinginextremadura.com salía entre los 10 primeros<cite>en 84 de las 273 búsquedas</cite></div>
+  </div>
+</section>
+
+<!-- ======================= ¿DÓNDE ESTÁS MÁS FLOJO? ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">¿Dónde estás más flojo?</h2>
+  <div class="pieza diagnostico" style="left:120px;top:300px">
+    <div class="pregunta-flojo sube" data-step="1"><span class="numero">1</span><b>¿Te ven?</b><span>Publicas con regularidad y sales cuando te buscan</span></div>
+    <div class="pregunta-flojo sube" data-step="2"><span class="numero">2</span><b>¿Te entienden?</b><span>Qué vendes, cuánto cuesta, cómo es: que les atraiga y encaje con lo que buscan</span></div>
+    <div class="pregunta-flojo sube" data-step="3"><span class="numero">3</span><b>¿Pueden reservar?</b><span>Sin llamar, sin esperar, también desde el móvil</span></div>
+    <div class="pregunta-flojo sube" data-step="4"><span class="numero">4</span><b>¿Les contestas?</b><span>Rápido, aunque estés guiando o durmiendo</span></div>
+    <div class="pregunta-flojo sube" data-step="5"><span class="numero">5</span><b>¿Vuelven y lo cuentan?</b><span>Reseñas, recomendaciones, clientes que repiten</span></div>
+  </div>
+  <p class="pieza frase sube" data-step="6" style="left:120px;top:900px">Si no hay dónde reservar, <span class="marca">da igual que publiques</span>.</p>
+</section>
+
+<!-- ======================= CADA PASO EXTRA ES UNA FUGA ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Ya ha decidido. <span class="marca">No lo pierdas.</span></h2>
+  <div class="pieza paso-fuga sube" data-step="1" style="left:120px;top:330px"><span class="caja">Llama</span><i class="gota"></i><span class="se-va">No lo coges</span></div>
+  <div class="pieza paso-fuga sube" data-step="2" style="left:470px;top:330px"><span class="caja">Escribe por WhatsApp</span><i class="gota"></i><span class="se-va">Tardas</span></div>
+  <div class="pieza paso-fuga sube" data-step="3" style="left:820px;top:330px"><span class="caja">Le pides un correo</span><i class="gota"></i><span class="se-va">Se enfría</span></div>
+  <div class="pieza paso-fuga sube" data-step="4" style="left:1170px;top:330px"><span class="caja">Le envías la información</span><i class="gota"></i><span class="se-va">Otro le contestó antes</span></div>
+  <div class="pieza paso-fuga sube" data-step="5" style="left:1520px;top:330px"><span class="caja">Hace una transferencia</span><i class="gota"></i><span class="se-va">Lo deja para luego</span></div>
+  <div class="pieza destino barre" data-step="6" style="left:120px;top:700px;width:1680px">Reservar y pagar en el móvil, en un minuto, sin hablar con nadie si no quiere.</div>
+  <p class="pieza contexto sube" data-step="7" style="left:120px;top:880px;max-width:1680px;font-size:30px"><b>Muchas reservas funcionan bien en el ordenador y mal en el móvil.</b> Pruébala tú desde el teléfono.</p>
+</section>
+
+<!-- ======================= LA IA YA RECOMIENDA ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:1240px;top:150px;width:640px;height:850px">
+    <i class="forma circulo entra-disco" style="left:150px;top:80px;width:460px;height:460px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-mano-movil.png" alt="" style="left:0;top:360px;width:640px;animation-delay:.2s">
+  </div>
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">La IA ya recomienda</h2>
+  <div class="pieza cifra sube" data-step="1" style="left:0;top:290px">
+    <div class="cifra-num" style="--ancho:420px"><span data-count="10">10</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">usa la IA para inspirarse</span></span>de los viajeros de turismo rural, España, 2026<cite>Observatorio de Turismo Rural 2026</cite></div>
+  </div>
+  <p class="pieza tarjeta fuerte sube" data-step="2" style="left:120px;top:540px;width:1040px;font:500 40px/1.25 var(--texto);color:var(--tinta)">«Hazme una ruta de dos días para ver aves por Monfragüe, con dónde dormir.»</p>
+  <p class="pieza frase sube" data-step="3" style="left:120px;top:760px;width:1060px">Las redes no entran en esa respuesta. <span class="marca">Tu web, sí.</span></p>
+  <p class="pieza contexto sube" data-step="4" style="left:120px;top:880px;max-width:1060px;font-size:28px"><b>Y ya te puedes anunciar en ChatGPT:</b> en España desde agosto de 2026, debajo de la respuesta y marcado como anuncio.<cite>Ayuda oficial de OpenAI, leída el 30-nov-2026</cite></p>
+</section>
+
+<!-- ======================= QUE TE RESERVEN DONDE YA TE BUSCAN ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Que te reserven donde<br>ya te buscan</h2>
+  <div class="pieza tarjeta sube" data-step="1" style="left:120px;top:420px;width:530px;height:420px"><b>Google, si alojas</b>Enlaces de reserva gratuitos junto a tu ficha. Se activan desde tu motor de reservas.</div>
+  <div class="pieza tarjeta sube" data-step="2" style="left:695px;top:420px;width:530px;height:420px"><b>Google, si guías</b>«Things to do»: tus salidas, reservables desde Google a través de uno de sus socios.</div>
+  <div class="pieza tarjeta sube" data-step="3" style="left:1270px;top:420px;width:530px;height:420px"><b>Instagram y Facebook</b>La tienda es un escaparate: desde 2025 el pago se hace en tu web.</div>
+</section>
+
+<!-- ======================= LAS RESEÑAS DECIDEN ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1540px;top:-220px;width:600px;height:600px"></div>
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Las reseñas deciden</h2>
+  <div class="pieza cifra sube" data-step="1" style="left:0;top:290px">
+    <div class="cifra-num"><span data-count="97">97</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">lee reseñas</span></span>antes de elegir un negocio local<cite>BrightLocal, Local Consumer Review Survey 2026 · 1.002 adultos de EE. UU.</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="2" style="left:0;top:520px">
+    <div class="cifra-num"><span data-count="47">47</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">menos de 20, descartado</span></span>no elige un negocio con menos de 20 reseñas<cite>BrightLocal 2026</cite></div>
+  </div>
+  <div class="pieza cifra sube" data-step="3" style="left:0;top:750px">
+    <div class="cifra-num"><span data-count="74">74</span><small>%</small></div>
+    <div class="contexto"><span class="clave"><span class="marca">solo las recientes</span></span>solo tiene en cuenta las de los últimos tres meses<cite>BrightLocal 2026</cite></div>
+  </div>
+</section>
+
+<!-- ======================= EN MEDIA HORA SE ENFRÍA ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" data-out="4" style="left:120px;top:110px">En media hora, el cliente se enfría</h2>
+  <h2 class="pieza titulo sube" data-step="4" style="left:120px;top:110px">El que contesta primero, <span class="marca">gana</span></h2>
+  <div class="pieza reloj crece" data-step="1" style="left:120px;top:360px;--color:var(--lima);--parte:8.33%"></div>
+  <p class="pieza reloj-rotulo sube" data-step="1" style="left:120px;top:690px">5 minutos</p>
+  <div class="pieza reloj crece" data-step="2" style="left:500px;top:360px;--color:var(--tinta);--parte:50%"></div>
+  <p class="pieza reloj-rotulo sube" data-step="2" style="left:500px;top:690px">30 minutos</p>
+  <div class="pieza sube" data-step="3" style="left:960px;top:360px;width:840px">
+    <div class="cifra-num izquierda">≈100<small>×</small></div>
+    <p class="contexto" style="max-width:840px;margin-top:20px"><span class="clave"><span class="marca">contestar en 5 minutos</span></span>hace unas cien veces más probable llegar a hablar con el cliente que contestar en 30<cite>Lead Response Management Study, InsideSales.com y J. Oldroyd, 2007 · contactos web por teléfono en EE. UU.</cite></p>
+  </div>
+</section>
+
+<!-- ======================= UNA CASA RURAL TIPO ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1380px;top:380px;width:760px;height:760px"></div>
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">Caso inventado para hacer la cuenta</p>
+  <h2 class="pieza titulo entra" style="left:120px;top:160px">Una casa rural cualquiera</h2>
+  <div class="pieza datos" style="left:120px;top:370px">
+    <div class="dato sube" data-step="1"><strong>90 €</strong><span>la noche en habitación doble<br><span class="chip">Supuesto</span></span></div>
+    <div class="dato sube" data-step="2"><strong>2,4</strong><span>noches de estancia media en el turismo rural de Extremadura<br><span class="chip">IEEX · julio 2026</span></span></div>
+    <div class="dato sube" data-step="3"><strong><span class="marca">216 €</span></strong><span>lo que vale una reserva media<br><span class="chip">90 € × 2,4</span></span></div>
+    <div class="dato sube" data-step="4"><strong>40</strong><span>consultas al mes por WhatsApp, teléfono y redes<br><span class="chip">Supuesto</span></span></div>
+  </div>
+</section>
+
+<!-- ======================= LO QUE CUESTA HACERLO ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Lo que cuesta hacerlo</h2>
+  <div class="pieza tarjeta sube" data-step="1" style="left:120px;top:340px;width:810px;height:420px"><b>0 €</b>WhatsApp Business: mensaje de bienvenida, de ausencia, respuestas rápidas y catálogo. Pones tu tiempo.</div>
+  <div class="pieza tarjeta fuerte sube" data-step="2" style="left:990px;top:340px;width:810px;height:420px"><b>79 € al mes</b>Un asistente con IA que contesta al momento, hace el presupuesto y mira el calendario. Alta: 490 €, una vez.<br><span class="chip" style="margin-top:22px">Plan Esencial de Webcafeína · sin IVA</span></div>
+  <p class="pieza frase sube" data-step="3" style="left:120px;top:840px">Se paga con <span class="marca">7 reservas el primer año</span> y 5 los siguientes.</p>
+</section>
+
+<!-- ======================= LO QUE CUESTA NO HACERLO ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Lo que cuesta no hacerlo</h2>
+  <div class="pieza eslabon sube" data-step="1" style="left:120px;top:320px"><strong>40</strong>consultas al mes</div>
+  <span class="pieza flecha sube" data-step="2" style="left:498px;top:380px">→</span>
+  <div class="pieza eslabon sube" data-step="2" style="left:560px;top:320px"><strong>10</strong>no se contestan a tiempo (1 de cada 4)<br><span class="chip" style="margin-top:12px">Supuesto</span></div>
+  <span class="pieza flecha sube" data-step="3" style="left:938px;top:380px">→</span>
+  <div class="pieza eslabon sube" data-step="3" style="left:1000px;top:320px"><strong>3</strong>habrían reservado (3 de cada 10)<br><span class="chip" style="margin-top:12px">Supuesto</span></div>
+  <span class="pieza flecha sube" data-step="4" style="left:1378px;top:380px">→</span>
+  <div class="pieza eslabon sube" data-step="4" style="left:1440px;top:320px"><strong>648 €</strong>se van cada mes (3 × 216 €)</div>
+  <div class="pieza crece" data-step="5" style="left:120px;top:640px">
+    <div class="cifra-num izquierda"><span class="marca">7.776 €</span></div>
+    <span class="eyebrow" style="display:block;margin-top:44px">al año, con estos supuestos</span>
+  </div>
+  <p class="pieza frase sube" data-step="6" style="left:1000px;top:700px;width:800px">Haz la cuenta con tus números.</p>
+</section>
+
+<!-- ======================= ¿Y SI NO SALE TAN BIEN? ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1540px;top:780px;width:560px;height:560px"></div>
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">«Ya, pero ¿y si no sale tan bien?»</h2>
+  <p class="pieza frase sube" data-step="1" style="left:120px;top:300px;width:1680px">Mis números son de ejemplo, y salen bonitos. Aunque salga peor, la tecnología te da dos cosas:</p>
+  <div class="pieza tarjeta sube" data-step="2" style="left:120px;top:470px;width:810px;height:330px"><b>Te libera</b>para lo que solo puedes hacer tú: atender, guiar, cuidar al cliente.</div>
+  <div class="pieza tarjeta fuerte sube" data-step="3" style="left:990px;top:470px;width:810px;height:330px"><b>Te dice dónde se rompe</b>en qué paso se pierde la venta y dónde trabajar para convertir más.</div>
+</section>
+
+<!-- ======================= DÓNDE MIRAR: MÉTRICAS ======================= -->
+<section class="slide">
+  <h2 class="pieza titulo entra" style="left:120px;top:110px">Dónde mirar</h2>
+  <div class="pieza metricas" style="left:120px;top:330px">
+    <div class="metrica sube" data-step="1"><span class="numero">1</span><b>Tiempo de primera respuesta</b><span>Vas bien si contestas en menos de 5 minutos</span></div>
+    <div class="metrica sube" data-step="2"><span class="numero">2</span><b>Conversión</b><span>Reservas entre consultas: ¿cuántos de cada 10 WhatsApp acaban en reserva?</span></div>
+    <div class="metrica sube" data-step="3"><span class="numero">3</span><b>Origen de cada reserva</b><span>«¿Cómo nos conociste?» en cada reserva</span></div>
+    <div class="metrica sube" data-step="4"><span class="numero">4</span><b>Reseñas nuevas al mes</b><span>Y la nota de los últimos tres meses</span></div>
+    <div class="metrica sube" data-step="5"><span class="numero">5</span><b>Repetición</b><span>Clientes que vuelven o vienen recomendados</span></div>
+  </div>
+</section>
+
+<!-- ======================= OMNICANAL ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1460px;top:-240px;width:640px;height:640px"></div>
+  <h2 class="pieza titulo xxl entra" style="left:120px;top:110px"><span class="marca">Omnicanal</span></h2>
+  <p class="pieza frase sube" data-step="1" style="left:120px;top:350px">Me da igual por dónde entre la reserva, mientras entre.</p>
+  <div class="pieza sube" data-step="2" style="left:120px;top:460px;width:1680px;display:flex;gap:24px;justify-content:space-between">
+    <span class="canal">Tu web</span><span class="canal">WhatsApp</span><span class="canal">Teléfono</span><span class="canal">Google</span><span class="canal">Booking</span><span class="canal">Instagram</span>
+  </div>
+  <div class="pieza calendario crece" data-step="3" style="left:520px;top:560px;width:880px">Un solo calendario de disponibilidad</div>
+  <div class="pieza tarjeta compacta sube" data-step="4" style="left:120px;top:800px;width:530px"><b>Conectado</b>a todos los canales, sin dobles reservas</div>
+  <div class="pieza tarjeta compacta sube" data-step="4" style="left:695px;top:800px;width:530px"><b>Lo mismo</b>información y precios iguales en todas partes</div>
+  <div class="pieza tarjeta compacta sube" data-step="4" style="left:1270px;top:800px;width:530px"><b>Con origen</b>sabes de dónde viene cada reserva</div>
+</section>
+
+<!-- ======================= «NO TENGO TIEMPO» ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:1240px;top:110px;width:620px;height:900px">
+    <i class="forma circulo entra-disco" style="left:60px;top:260px;width:520px;height:520px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-reloj-arena.png" alt="" style="left:100px;top:40px;height:860px;animation-delay:.2s">
+  </div>
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">Lo que nos vais a decir</p>
+  <h2 class="pieza titulo entra" style="left:120px;top:160px">«No tengo tiempo»</h2>
+  <p class="pieza frase sube" data-step="1" style="left:120px;top:320px;width:1060px">Ni nadie que se dedique solo a esto. Lo hacéis vosotros, entre todo lo demás.</p>
+  <div class="pieza tarjeta sube" data-step="2" style="left:120px;top:490px;width:510px;height:330px"><b>Tiempo</b>La tecnología hace lo que se repite: contestar, publicar, recordar, pedir la reseña.</div>
+  <div class="pieza tarjeta fuerte sube" data-step="3" style="left:660px;top:490px;width:510px;height:330px"><b>Conocimiento</b>La IA monta el vídeo, escribe el texto y lo traduce. No hace falta saber.</div>
+  <p class="pieza frase sube" data-step="4" style="left:120px;top:880px;width:1060px">La tecnología os da <span class="marca">las dos cosas que os faltan</span>.</p>
+</section>
+
+<!-- ======================= «NO ME FÍO DE LA IA» ======================= -->
+<section class="slide">
+  <div class="pieza disco entra-disco" style="left:1400px;top:420px;width:720px;height:720px"></div>
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">Lo otro que nos vais a decir</p>
+  <h2 class="pieza titulo entra" style="left:120px;top:160px">«No me fío de la IA»</h2>
+  <p class="pieza frase sube" data-step="1" style="left:120px;top:330px;width:1200px">Normal: a veces hace cosas muy raras. <span class="marca">Así que vamos a verla trabajar.</span></p>
+  <div class="pieza tarjeta fuerte sube" data-step="2" style="left:120px;top:500px;width:600px;height:320px"><b>Kreata</b>Lo que ha hecho con vuestras fotos mientras hablábamos.</div>
+  <div class="pieza tarjeta fuerte sube" data-step="3" style="left:760px;top:500px;width:600px;height:320px"><b>La Dehesa del Alcaraván</b>Una casa rural inventada que contesta por WhatsApp.</div>
+</section>
+
+<!-- ======================= DEMO: LO QUE HA HECHO KREATA ======================= -->
+<section class="slide">
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">Demo en directo · Kreata</p>
+  <h2 class="pieza titulo entra" style="left:120px;top:160px">Esto lo ha hecho Kreata<br>mientras hablábamos</h2>
+  <p class="pieza frase sube" data-step="1" style="left:120px;top:430px;width:1680px">Imaginad esto con las fotos de vuestros clientes, <span class="marca">el día que se van</span>.</p>
+  <div class="pieza tarjeta sube" data-step="2" style="left:120px;top:580px;width:530px;height:300px"><b>El recuerdo</b>Su vídeo, montado y listo para compartir.</div>
+  <div class="pieza tarjeta sube" data-step="3" style="left:695px;top:580px;width:530px;height:300px"><b>Lo comparte</b>Es un vídeo cuidado que le apetece enseñar en sus redes.</div>
+  <div class="pieza tarjeta fuerte sube" data-step="4" style="left:1270px;top:580px;width:530px;height:300px"><b>La reseña</b>En el mismo mensaje, ahora que está contento.</div>
+  <p class="pieza contexto sube" data-step="4" style="left:120px;top:920px;max-width:1680px">El vídeo es un regalo y la reseña, un favor: nunca a cambio. Google prohíbe los incentivos. Pide permiso para usar las imágenes.</p>
+</section>
+
+<!-- ======================= DEMO: AGENTE DE WHATSAPP ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:1200px;top:150px;width:680px;height:860px">
+    <i class="forma circulo entra-disco" style="left:150px;top:80px;width:480px;height:480px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-escribir-movil.png" alt="" style="left:40px;top:140px;width:640px;animation-delay:.2s">
+  </div>
+  <p class="pieza eyebrow entra" style="left:120px;top:110px">Demo en directo · un voluntario de la sala</p>
+  <h2 class="pieza titulo entra" style="left:120px;top:160px">Escribe a La Dehesa<br>del Alcaraván</h2>
+  <p class="pieza titulo xl sube" data-step="1" style="left:120px;top:430px"><span style="font-size:.4em;letter-spacing:0">+34 </span>672 917 748</p>
+  <p class="pieza frase sube" data-step="2" style="left:120px;top:670px">Te contesta una IA, <span class="marca">y te lo dice</span>.</p>
+  <p class="pieza frase sube" data-step="3" style="left:120px;top:770px">Si hay reserva o una duda, avisa a una persona.</p>
+  <p class="pieza contexto sube" data-step="3" style="left:120px;top:880px;max-width:1040px">Casa rural inventada para la demo · avisar de que es una IA lo exige el Reglamento europeo de IA desde el 2 de agosto de 2026</p>
+</section>
+
+<!-- ======================= CIERRE ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:1160px;top:200px;width:720px;height:800px">
+    <i class="forma circulo entra-disco" style="left:180px;top:40px;width:500px;height:500px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-movil-noche.png" alt="" style="left:0;top:330px;width:720px;animation-delay:.2s">
+  </div>
+  <h2 class="pieza titulo sube" data-step="1" data-out="6" style="left:120px;top:140px">Jueves, 23:00.</h2>
+  <p class="pieza linea-cierre sube" data-step="2" data-out="6" style="left:120px;top:330px;width:1000px">Alguien en Madrid decide dónde pasar el puente.</p>
+  <p class="pieza linea-cierre sube" data-step="3" data-out="6" style="left:120px;top:470px;width:1000px">Te escribe a ti y a otros dos.</p>
+  <p class="pieza linea-cierre sube" data-step="4" data-out="6" style="left:120px;top:560px;width:1000px">Tú estás cenando, guiando o durmiendo.</p>
+  <p class="pieza linea-cierre sube" data-step="5" data-out="6" style="left:120px;top:700px;width:1000px">A las nueve, cuando contestas, <span class="marca">ya ha reservado</span> con quien contestó primero.</p>
+  <p class="pieza titulo m sube" data-step="6" style="left:120px;top:180px;width:1020px">Lo que te vende es un sistema que <span class="marca">responde</span>, <span class="marca">aparece</span> cuando te buscan y <span class="marca">aprovecha</span> el pico cuando llega.</p>
+</section>
+
+<!-- ======================= SEGUNDA VOTACIÓN ======================= -->
+<section class="slide">
+  <div class="pieza collage" style="left:100px;top:110px;width:680px;height:900px">
+    <i class="forma media entra-disco" style="left:60px;top:430px;width:600px;height:300px"></i>
+    <img class="sujeto entra" src="imagenes/recorte-movil-naturaleza.png" alt="" style="left:40px;top:40px;height:860px;animation-delay:.2s">
+  </div>
+  <p class="pieza eyebrow entra" style="left:860px;top:110px">Os lo vuelvo a preguntar</p>
+  <h2 class="pieza titulo entra" style="left:860px;top:160px;width:940px">¿Y si mañana cerráis <span class="marca">todas</span> vuestras redes?</h2>
+  <div class="pieza opcion sube" data-step="1" style="left:860px;top:560px;width:940px"><span class="letra llena">A</span>Mis reservas se verían gravemente dañadas</div>
+  <div class="pieza opcion sube" data-step="2" style="left:860px;top:760px;width:940px"><span class="letra">B</span>Apenas lo notaría</div>
+</section>
+
+<!-- ======================= WEB, LOGOS Y CRÉDITOS ======================= -->
+<section class="slide sin-pie">
+  <p class="pieza eyebrow entra" style="left:120px;top:120px">Todo lo del taller, tu informe y la guía de redes</p>
+  <h2 class="pieza titulo m entra" style="left:120px;top:170px">formacion.webcafeina.com</h2>
+  <img class="pieza entra" src="qr-formacion-webcafeina.svg" alt="QR de formacion.webcafeina.com" style="left:1440px;top:110px;width:360px;height:360px">
+  <p class="pieza frase entra" style="left:120px;top:330px">Nacho Serrano · <span class="marca">677 601 130</span> · info@webcafeina.com</p>
+  <p class="pieza firma-kreata entra" style="left:120px;top:520px"><i></i>Presentación creada íntegramente por Kreata by Webcafeína</p>
+  <div class="pieza logos entra" style="left:120px;top:640px">
+    <img src="logos/logo-webcafeina-negro.svg" alt="Webcafeína" style="height:150px">
+    <img src="logos/birding-in-extremadura-negro.svg" alt="Birding in Extremadura" style="height:150px">
+    <img src="logos/logo-gpex.png" alt="GPEX" style="height:130px">
+  </div>
+  <p class="pieza contexto entra" style="left:120px;top:900px;max-width:1680px;font-size:19px">Fotos: Freepik, con licencia de Webcafeína. Datos: Observatorio de Turismo Rural 2026 (EscapadaRural, CETT-UB y Netquest); IEEX, Junta de Extremadura; TUI Musement y Appinio; BrightLocal 2026; InsideSales.com y J. Oldroyd, 2007; ayuda oficial de OpenAI; lectura de los perfiles públicos de los socios y 273 búsquedas en Google hechas por Webcafeína el 1 y el 2 de diciembre de 2026.</p>
+</section>
+
+</main>
+
+<script>
+/* ============ Estado y navegación ============ */
+const slides = [...document.querySelectorAll('.slide')];
+let slideIndex = 0;
+let stepIndex = 0;
+let notesWindow = null;
+const startedAt = Date.now();
+const staticMode = new URLSearchParams(location.search).has('estatico'); /* para capturas: sin animaciones */
+document.body.classList.toggle('estatico', staticMode);
+
+const revealable = (slide) => slide.querySelectorAll('[data-step]:not(aside [data-step])');
+const stepsOf = (slide) => Math.max(0, ...[...slide.querySelectorAll('[data-step]:not(aside [data-step]), [data-out]')]
+  .map((el) => Number(el.dataset.step || el.dataset.out)));
+
+function addFooters() {
+  slides.forEach((slide, i) => {
+    if (slide.classList.contains('sin-pie')) return;
+    slide.insertAdjacentHTML('beforeend', `<div class="pie"><span>Redes, IA y reservas</span><span>${i + 1}</span></div>`);
+  });
+}
+
+function fillDotGrids() {
+  document.querySelectorAll('.rejilla[data-puntos]').forEach((grid) => {
+    const dots = [];
+    for (let i = 0; i < Number(grid.dataset.puntos); i++) dots.push(`<i style="left:${(i % 10) * 54}px;top:${Math.floor(i / 10) * 54}px"></i>`);
+    grid.innerHTML = dots.join('');
+  });
+}
+
+function fitToWindow() {
+  const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+  document.documentElement.style.setProperty('--scale', scale);
+}
+
+function formatNumber(value, decimals, prefix) {
+  return prefix + value.toLocaleString('es-ES', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+function countUp(el) {
+  const target = Number(el.dataset.count);
+  const decimals = Number(el.dataset.decimals || 0);
+  const prefix = el.dataset.prefix || '';
+  const duration = 1100;
+  const t0 = performance.now();
+  const tick = (now) => {
+    const progress = Math.min(1, (now - t0) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    el.textContent = formatNumber(target * eased, decimals, prefix);
+    if (progress < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function render() {
+  slides.forEach((slide, i) => slide.classList.toggle('actual', i === slideIndex));
+  const slide = slides[slideIndex];
+  revealable(slide).forEach((el) => {
+    const wasOn = el.classList.contains('on');
+    const isOn = Number(el.dataset.step) <= stepIndex;
+    el.classList.toggle('on', isOn);
+    if (isOn && !wasOn && !staticMode) el.querySelectorAll('[data-count]').forEach(countUp);
+  });
+  slide.querySelectorAll('[data-out]').forEach((el) => el.classList.toggle('fuera', Number(el.dataset.out) <= stepIndex));
+  history.replaceState(null, '', `${location.search}#${slideIndex + 1}-${stepIndex}`);
+  renderNotes();
+}
+
+function next() {
+  if (stepIndex < stepsOf(slides[slideIndex])) stepIndex++;
+  else if (slideIndex < slides.length - 1) { slideIndex++; stepIndex = 0; }
+  render();
+}
+
+function previous() {
+  if (stepIndex > 0) stepIndex--;
+  else if (slideIndex > 0) { slideIndex--; stepIndex = stepsOf(slides[slideIndex]); }
+  render();
+}
+
+/* ============ Notas del ponente (ventana aparte, tecla N) ============ */
+function openNotes() {
+  notesWindow = window.open('', 'notas-ponente', 'width=900,height=700');
+  notesWindow.document.title = 'Notas · Redes, IA y reservas';
+  notesWindow.document.head.innerHTML = `<style>
+    body { margin: 0; padding: 32px 40px; font: 400 26px/1.45 Inter, system-ui, sans-serif; background: #111; color: #fafafa; }
+    header { display: flex; justify-content: space-between; margin-bottom: 24px; color: #B1F100; font-weight: 600; }
+    p { margin: 0 0 18px; opacity: .35; }
+    p.hecho { opacity: .55; }
+    p.ahora { opacity: 1; border-left: 6px solid #B1F100; padding-left: 16px; }
+  </style>`;
+  notesWindow.addEventListener('keydown', onKey);
+  renderNotes();
+}
+
+function renderNotes() {
+  if (!notesWindow || notesWindow.closed) return;
+  const notes = slides[slideIndex].querySelector('.notes');
+  if (!notes) return;
+  const minutes = Math.floor((Date.now() - startedAt) / 60000);
+  const paragraphs = [...notes.querySelectorAll('p')].map((p) => {
+    const step = Number(p.dataset.step || 0);
+    const state = step === stepIndex ? 'ahora' : step < stepIndex ? 'hecho' : '';
+    return `<p class="${state}">${p.innerHTML}</p>`;
+  }).join('');
+  notesWindow.document.body.innerHTML =
+    `<header><span>Diapositiva ${slideIndex + 1} de ${slides.length} · clic ${stepIndex} de ${stepsOf(slides[slideIndex])}</span><span>${minutes} min</span></header>${paragraphs}`;
+}
+
+/* ============ Teclado, mando y clic ============ */
+function onKey(event) {
+  const forward = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'];
+  const back = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
+  if (forward.includes(event.key)) { event.preventDefault(); next(); }
+  else if (back.includes(event.key)) { event.preventDefault(); previous(); }
+  else if (event.key === 'n' || event.key === 'N') openNotes();
+  else if (event.key === 'f' || event.key === 'F') document.documentElement.requestFullscreen?.();
+  else if (event.key === 'Home') { slideIndex = 0; stepIndex = 0; render(); }
+}
+
+document.addEventListener('keydown', onKey);
+document.addEventListener('click', next);
+addEventListener('resize', fitToWindow);
+setInterval(renderNotes, 30000);
+
+addFooters();
+fillDotGrids();
+const [savedSlide, savedStep] = location.hash.slice(1).split('-').map(Number);
+if (savedSlide) { slideIndex = Math.min(savedSlide, slides.length) - 1; stepIndex = savedStep || 0; }
+fitToWindow();
+render();
+</script>
+</body>
+</html>
